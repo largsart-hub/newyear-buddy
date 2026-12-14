@@ -177,7 +177,7 @@ function handleLogin() {
   }
 
   if (found.drawn) {
-    errorEl.textContent = `"${found.name}" สุ่มบัดดี้ไปแล้ว ระบบล็อกไม่ให้เปิดดูผลซ้ำครับ`;
+    errorEl.textContent = `"${found.name}" สุ่มบัดดี้ไปแล้ว ปิดไว้ไม่ให้ใครมาส่อง`;
     errorEl.classList.remove('hidden');
     return;
   }
