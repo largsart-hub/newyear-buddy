@@ -2,33 +2,56 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>จับฉลากบัดดี้ปีใหม่ 🎁</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
   <style>
-    body { font-family: 'Prompt', sans-serif; }
-    @keyframes popIn {
-      0% { opacity: 0; transform: scale(0.85) translateY(10px); }
+    body {
+      font-family: 'Prompt', sans-serif;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: max(1rem, env(safe-area-inset-left));
+      padding-right: max(1rem, env(safe-area-inset-right));
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button, [onclick] {
+      touch-action: manipulation;
+    }
+
+    @keyframes popBounce {
+      0% { opacity: 0; transform: scale(0.55) translateY(24px); }
+      65% { opacity: 1; transform: scale(1.06) translateY(-4px); }
       100% { opacity: 1; transform: scale(1) translateY(0); }
     }
-    .reveal-anim { animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+    @keyframes giftShake {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      20% { transform: rotate(-12deg) scale(1.08); }
+      40% { transform: rotate(12deg) scale(1.12); }
+      60% { transform: rotate(-10deg) scale(1.1); }
+      80% { transform: rotate(10deg) scale(1.06); }
+    }
+
+    .pop-fun { animation: popBounce 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .gift-shake { animation: giftShake 0.45s ease-in-out infinite; }
   </style>
 </head>
-<body class="bg-gradient-to-br from-red-900 via-red-800 to-amber-900 min-h-screen text-slate-800 flex items-center justify-center p-4">
+<body class="bg-gradient-to-br from-red-900 via-red-800 to-amber-900 min-h-dvh text-slate-800 flex items-center justify-center py-4">
 
-  <div class="w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl overflow-hidden border border-amber-200/50">
+  <div class="w-full max-w-md sm:max-w-lg bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl overflow-hidden border border-amber-200/50">
 
     <!-- Header -->
-    <div class="bg-gradient-to-r from-red-600 to-amber-600 p-6 text-center text-white relative">
+    <div class="bg-gradient-to-r from-red-600 to-amber-600 p-5 sm:p-7 text-center text-white relative">
       <button onclick="openAdminModal()" title="เมนูผู้จัดงาน"
-        class="absolute top-4 right-4 bg-white/20 hover:bg-white/30 text-white text-xs px-2.5 py-1.5 rounded-lg transition">
+        class="absolute top-3.5 right-3.5 bg-white/20 hover:bg-white/30 text-white text-xs px-3 py-2 rounded-xl transition">
         ⚙️ ผู้จัดงาน
       </button>
-      <div class="text-4xl mb-1">🎄🎁✨</div>
-      <h1 id="headerTitle" class="text-2xl font-bold tracking-wide">กำลังโหลดข้อมูล...</h1>
-      <p id="headerSubtitle" class="text-red-100 text-sm mt-1">ระบบจับฉลากบัดดี้ออนไลน์</p>
+      <div class="text-4xl sm:text-5xl mb-1">🎄🎁✨</div>
+      <h1 id="headerTitle" class="text-xl sm:text-2xl font-bold tracking-wide">กำลังโหลดข้อมูล...</h1>
+      <p id="headerSubtitle" class="text-red-100 text-xs sm:text-sm mt-1">ระบบจับฉลากบัดดี้ออนไลน์</p>
     </div>
 
     <!-- Loading Overlay -->
@@ -38,10 +61,10 @@
     </div>
 
     <!-- VIEW 1: หน้าล็อกอินด้วยชื่อจริง -->
-    <div id="loginView" class="hidden p-6 space-y-5">
+    <div id="loginView" class="hidden p-5 sm:p-7 space-y-5">
       <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-center space-y-1">
-        <p id="displayBudget" class="text-sm font-semibold text-amber-900"></p>
-        <p id="displayTheme" class="text-xs text-amber-700"></p>
+        <p id="displayBudget" class="text-sm sm:text-base font-semibold text-amber-900"></p>
+        <p id="displayTheme" class="text-xs sm:text-sm text-amber-700"></p>
       </div>
 
       <div>
@@ -56,68 +79,64 @@
       </div>
 
       <button onclick="handleLogin()"
-        class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl shadow-md transition">
+        class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl shadow-md transition active:scale-[0.98] text-base">
         เข้าสู่ระบบเพื่อสุ่มบัดดี้ 🔐
       </button>
 
-      <!-- ปุ่มแชร์ลิงก์และรีเฟรชสถานะ -->
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-2 gap-2.5">
         <button onclick="copyPageLink()" id="copyPageBtn"
-          class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2.5 rounded-xl transition">
+          class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold py-2.5 rounded-xl transition">
           📋 คัดลอกลิงก์หน้านี้
         </button>
         <button onclick="loadInitialData()"
-          class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2.5 rounded-xl transition">
+          class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold py-2.5 rounded-xl transition">
           🔄 รีเฟรชสถานะ
         </button>
       </div>
 
-      <!-- สถานะการสุ่มของทุกคนแบบเรียลไทม์ -->
       <div class="pt-3 border-t border-slate-100">
         <div class="flex justify-between items-center text-xs text-slate-500 mb-2">
           <span>รายชื่อผู้เข้าร่วมทั้งหมด</span>
           <span id="progressBadge" class="font-semibold text-emerald-600">สุ่มแล้ว 0/0 คน</span>
         </div>
-        <div id="roomUsersList" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto"></div>
+        <div id="roomUsersList" class="flex flex-wrap gap-1.5 max-h-40 sm:max-h-48 overflow-y-auto"></div>
       </div>
     </div>
 
     <!-- VIEW 2: หน้ากดสุ่ม & เปิดเผยบัดดี้ -->
-    <div id="drawView" class="hidden p-6 text-center space-y-5">
+    <div id="drawView" class="hidden p-5 sm:p-7 text-center space-y-5">
       <div>
-        <span class="inline-block bg-red-100 text-red-700 text-xs font-semibold px-3 py-1 rounded-full mb-2">
+        <span class="inline-block bg-red-100 text-red-700 text-xs sm:text-sm font-semibold px-3 py-1 rounded-full mb-2">
           สวัสดีคุณ <span id="currentUserName" class="underline"></span>
         </span>
-        <h2 class="text-lg font-bold text-slate-800">พร้อมรู้หรือยังว่าบัดดี้ของคุณคือใคร?</h2>
+        <h2 class="text-lg sm:text-xl font-bold text-slate-800">พร้อมรู้หรือยังว่าบัดดี้ของคุณคือใคร?</h2>
       </div>
 
-      <!-- สถานะก่อนกดสุ่ม -->
       <div id="beforeDrawBox" class="py-6">
-        <div onclick="drawMyBuddy()"
-          class="text-7xl cursor-pointer inline-block animate-bounce select-none hover:scale-110 transition">
+        <div id="giftBoxIcon" onclick="drawMyBuddy()"
+          class="text-7xl sm:text-8xl cursor-pointer inline-block animate-bounce select-none hover:scale-110 transition">
           🎁
         </div>
-        <p class="text-xs text-slate-500 mt-3">แตะที่กล่องของขวัญหรือกดปุ่มด้านล่างเพื่อสุ่ม</p>
+        <p id="drawHintText" class="text-xs sm:text-sm text-slate-500 mt-3">แตะที่กล่องของขวัญหรือกดปุ่มด้านล่างเพื่อสุ่ม</p>
         <button id="drawBtn" onclick="drawMyBuddy()"
-          class="mt-4 w-full bg-gradient-to-r from-amber-500 to-red-600 text-white font-bold py-3.5 rounded-xl shadow-lg hover:opacity-95 transition">
+          class="mt-4 w-full bg-gradient-to-r from-amber-500 to-red-600 text-white font-bold py-3.5 rounded-xl shadow-lg hover:opacity-95 transition active:scale-[0.98] text-base">
           🎲 กดสุ่มจับบัดดี้ของฉัน!
         </button>
       </div>
 
-      <!-- สถานะหลังสุ่มเสร็จ -->
-      <div id="afterDrawBox" class="hidden bg-gradient-to-b from-red-50 to-amber-50 border-2 border-red-200 rounded-2xl p-6 space-y-3 reveal-anim">
-        <p class="text-xs font-semibold text-red-600 uppercase tracking-wider">🎉 บัดดี้ที่คุณต้องซื้อของขวัญให้คือ 🎉</p>
-        <div id="buddyResultName" class="text-3xl font-extrabold text-slate-900 pt-1"></div>
-        <p id="buddyNicknameText" class="hidden text-base font-semibold text-amber-700 bg-amber-100/80 inline-block px-3.5 py-1 rounded-full"></p>
-        <div class="text-xs text-slate-600 bg-white/80 rounded-xl p-3 space-y-1 border border-red-100">
+      <div id="afterDrawBox" class="hidden bg-gradient-to-b from-red-50 to-amber-50 border-2 border-red-200 rounded-2xl p-6 space-y-3 pop-fun">
+        <p class="text-xs sm:text-sm font-semibold text-red-600 uppercase tracking-wider">🎉 บัดดี้ที่คุณต้องซื้อของขวัญให้คือ 🎉</p>
+        <div id="buddyResultName" class="text-3xl sm:text-4xl font-extrabold text-slate-900 pt-1"></div>
+        <p id="buddyNicknameText" class="hidden text-base font-semibold text-amber-700 bg-amber-100/90 inline-block px-3.5 py-1 rounded-full"></p>
+        <div class="text-xs sm:text-sm text-slate-600 bg-white/80 rounded-xl p-3 space-y-1 border border-red-100">
           <p id="resultBudget"></p>
           <p id="resultTheme"></p>
         </div>
-        <p class="text-[11px] text-slate-400 pt-2">✅ บันทึกสถานะลงระบบแล้ว แคปหน้าจอเก็บไว้ได้เลย!</p>
+        <p class="text-[11px] sm:text-xs text-slate-400 pt-2">✅ บันทึกสถานะลงระบบแล้ว แคปหน้าจอเก็บไว้ได้เลย!</p>
       </div>
 
       <div class="pt-2 text-center">
-        <button onclick="logoutUser()" class="text-xs text-slate-400 hover:text-slate-600 underline">
+        <button onclick="logoutUser()" class="text-xs sm:text-sm text-slate-400 hover:text-slate-600 underline py-1">
           ← กลับหน้าหลัก / เปลี่ยนชื่อผู้ล็อกอิน
         </button>
       </div>
@@ -127,50 +146,47 @@
 
   <!-- MODAL: เมนูผู้จัดงาน (Admin) -->
   <div id="adminModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
+    <div class="bg-white rounded-3xl max-w-md sm:max-w-lg w-full p-5 sm:p-6 space-y-4 max-h-[88dvh] overflow-y-auto shadow-2xl pop-fun">
       <div class="flex justify-between items-center border-b pb-3">
         <h3 class="font-bold text-lg text-slate-800">⚙️ จัดการรายชื่อ & ตั้งค่า (Admin)</h3>
-        <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+        <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
       </div>
 
-      <!-- ล็อกอิน PIN -->
       <div id="adminPinBox" class="space-y-3">
         <label for="adminPinInput" class="block text-sm text-slate-600">
           กรอกรหัส PIN ผู้จัดงาน (ค่าเริ่มต้นในชีตคือ 1234)
         </label>
-        <input type="password" id="adminPinInput" placeholder="รหัส PIN"
+        <input type="password" inputmode="numeric" id="adminPinInput" placeholder="รหัส PIN"
           onkeydown="if(event.key==='Enter') verifyAdmin()"
-          class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-red-500">
-        <button onclick="verifyAdmin()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 rounded-xl transition">
+          class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-red-500 text-base">
+        <button onclick="verifyAdmin()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3 rounded-xl transition text-base">
           เข้าสู่โหมดผู้จัดงาน
         </button>
       </div>
 
-      <!-- เนื้อหาหลังใส่ PIN ถูก -->
       <div id="adminContentBox" class="hidden space-y-4">
         <div class="flex gap-2 border-b pb-2">
-          <button onclick="switchAdminTab('setup')" id="tabSetupBtn" class="flex-1 py-1.5 text-xs font-bold rounded-lg bg-red-600 text-white">
+          <button onclick="switchAdminTab('setup')" id="tabSetupBtn" class="flex-1 py-2 text-xs sm:text-sm font-bold rounded-lg bg-red-600 text-white">
             1. ตั้งค่า & ใส่รายชื่อ
           </button>
-          <button onclick="switchAdminTab('monitor')" id="tabMonitorBtn" class="flex-1 py-1.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-600">
+          <button onclick="switchAdminTab('monitor')" id="tabMonitorBtn" class="flex-1 py-2 text-xs sm:text-sm font-bold rounded-lg bg-slate-100 text-slate-600">
             2. ดูสถานะ & ผลจับคู่
           </button>
         </div>
 
-        <!-- Tab 1: ตั้งค่าและเพิ่มรายชื่อ -->
         <div id="adminSetupTab" class="space-y-3">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อกิจกรรม</label>
-            <input type="text" id="adminEventName" class="w-full px-3 py-2 rounded-lg border text-sm">
+            <input type="text" id="adminEventName" class="w-full px-3 py-2 rounded-lg border text-base">
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">งบของขวัญ</label>
-              <input type="text" id="adminBudget" class="w-full px-3 py-2 rounded-lg border text-sm">
+              <input type="text" id="adminBudget" class="w-full px-3 py-2 rounded-lg border text-base">
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">ธีมของขวัญ</label>
-              <input type="text" id="adminTheme" class="w-full px-3 py-2 rounded-lg border text-sm">
+              <input type="text" id="adminTheme" class="w-full px-3 py-2 rounded-lg border text-base">
             </div>
           </div>
           <div>
@@ -178,36 +194,35 @@
             <textarea id="adminNamesTextarea" rows="5" placeholder="สมชาย | ชาย
 สมหญิง | หญิง
 มานะ"
-              class="w-full px-3 py-2 rounded-lg border text-sm"></textarea>
+              class="w-full px-3 py-2 rounded-lg border text-base"></textarea>
           </div>
           <button id="saveSetupBtn" onclick="saveAdminSetup()"
-            class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl text-sm shadow transition">
+            class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl text-sm sm:text-base shadow transition">
             💾 บันทึกรายชื่อลง Google Sheets
           </button>
         </div>
 
-        <!-- Tab 2: ตรวจสอบผล -->
         <div id="adminMonitorTab" class="hidden space-y-2">
           <p class="text-xs text-slate-500">* ข้อมูลดึงตรงจากแท็บ Participants ใน Google Sheets</p>
-          <div id="adminMonitorList" class="divide-y border rounded-xl text-xs max-h-60 overflow-y-auto"></div>
+          <div id="adminMonitorList" class="divide-y border rounded-xl text-xs sm:text-sm max-h-60 overflow-y-auto"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: ป๊อปอัพแจ้งเตือนอัพเดทรายชื่อ -->
-  <div id="successPopupModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">
-    <div class="bg-white rounded-3xl max-w-xs w-full p-6 text-center space-y-4 shadow-2xl reveal-anim border border-emerald-100">
-      <div class="w-14 h-14 mx-auto bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-3xl">
-        ✅
+  <!-- MODAL: ป๊อปอัพแจ้งเตือนแบบมีแอนิเมชัน -->
+  <div id="funPopupModal" class="hidden fixed inset-0 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 z-[60]">
+    <div class="bg-white rounded-3xl max-w-xs sm:max-w-sm w-full p-6 text-center space-y-4 shadow-2xl pop-fun border border-amber-100">
+      <div id="popupIconBox" class="w-16 h-16 mx-auto bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-3xl animate-bounce">
+        🎉
       </div>
       <div class="space-y-1">
         <h3 id="popupTitle" class="text-lg font-bold text-slate-800">อัพเดทรายชื่อเรียบร้อย</h3>
-        <p id="popupDesc" class="text-xs text-slate-500">บันทึกรายชื่อลง Google Sheets สำเร็จแล้ว</p>
+        <p id="popupDesc" class="text-xs sm:text-sm text-slate-500 leading-relaxed">บันทึกรายชื่อลง Google Sheets สำเร็จแล้ว</p>
       </div>
-      <button onclick="closeSuccessPopup()"
-        class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition">
-        ตกลง
+      <button id="popupActionBtn" onclick="closeFunPopup()"
+        class="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:opacity-95 text-white font-bold py-2.5 rounded-xl text-sm sm:text-base transition active:scale-95">
+        เย้! ตกลง ✨
       </button>
     </div>
   </div>

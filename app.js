@@ -1,10 +1,69 @@
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz_SdIlDqDf2Rk8WyWjiELg-ui6l8cVof8q_l3w8BqYaCYlITCV9ZG8o4QC7HUNzJYl/exec';
+const DEVICE_DRAWN_KEY = 'buddy_device_drawn_name_v2';
 
 let appConfig = {};
 let usersList = [];
 let currentUser = null;
 let verifiedPin = '';
 let isDrawing = false;
+let onPopupCloseCallback = null;
+
+function getDeviceDrawnName() {
+  try {
+    return localStorage.getItem(DEVICE_DRAWN_KEY) || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function setDeviceDrawnName(name) {
+  try {
+    localStorage.setItem(DEVICE_DRAWN_KEY, name);
+  } catch (e) {}
+}
+
+function clearDeviceDrawnName() {
+  try {
+    localStorage.removeItem(DEVICE_DRAWN_KEY);
+  } catch (e) {}
+}
+
+function openFunPopup({
+  icon = '🎉',
+  badgeClass = 'bg-emerald-100 text-emerald-600',
+  btnClass = 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white',
+  title = 'อัพเดทรายชื่อเรียบร้อย',
+  desc = 'บันทึกรายชื่อลง Google Sheets สำเร็จแล้ว',
+  btnText = 'เย้! ตกลง ✨',
+  onClose = null
+} = {}) {
+  const iconBox = document.getElementById('popupIconBox');
+  iconBox.textContent = icon;
+  iconBox.className = `w-16 h-16 mx-auto ${badgeClass} rounded-full flex items-center justify-center text-3xl animate-bounce`;
+
+  document.getElementById('popupTitle').textContent = title;
+  document.getElementById('popupDesc').textContent = desc;
+
+  const btn = document.getElementById('popupActionBtn');
+  btn.textContent = btnText;
+  btn.className = `w-full ${btnClass} hover:opacity-95 font-bold py-2.5 rounded-xl text-sm sm:text-base transition active:scale-95`;
+
+  onPopupCloseCallback = typeof onClose === 'function' ? onClose : null;
+  document.getElementById('funPopupModal').classList.remove('hidden');
+}
+
+function closeFunPopup() {
+  document.getElementById('funPopupModal').classList.add('hidden');
+  if (onPopupCloseCallback) {
+    const cb = onPopupCloseCallback;
+    onPopupCloseCallback = null;
+    cb();
+  }
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
 
 async function loadInitialData() {
   showLoading(true);
@@ -22,14 +81,33 @@ async function loadInitialData() {
     if (data.status === 'ok') {
       appConfig = data.config || {};
       usersList = Array.isArray(data.users) ? data.users : [];
+
+      const anyDrawn = usersList.some(u => u.drawn);
+      if (!anyDrawn && getDeviceDrawnName()) {
+        clearDeviceDrawnName();
+      }
     } else {
-      alert(data.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล');
+      openFunPopup({
+        icon: '⚠️',
+        badgeClass: 'bg-amber-100 text-amber-600',
+        btnClass: 'bg-amber-600 text-white',
+        title: 'โหลดข้อมูลไม่สำเร็จ',
+        desc: data.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล',
+        btnText: 'ลองใหม่'
+      });
     }
   } catch (err) {
     console.error(err);
-    alert(err.name === 'AbortError'
-      ? 'การเชื่อมต่อ Google Sheets ใช้เวลานานเกินไป กด "รีเฟรชสถานะ" เพื่อลองใหม่'
-      : 'ไม่สามารถเชื่อมต่อ Google Sheets ได้ กรุณาตรวจสอบการ Deploy Web App เป็น Anyone');
+    openFunPopup({
+      icon: '📡',
+      badgeClass: 'bg-red-100 text-red-600',
+      btnClass: 'bg-red-600 text-white',
+      title: 'เชื่อมต่อชีตไม่สำเร็จ',
+      desc: err.name === 'AbortError'
+        ? 'การเชื่อมต่อ Google Sheets ใช้เวลานานเกินไป กดปุ่มลองใหม่ได้เลย'
+        : 'ไม่สามารถเชื่อมต่อ Google Sheets ได้ กรุณาตรวจสอบว่า Deploy Web App เป็น Anyone แล้ว',
+      btnText: 'ลองใหม่'
+    });
   } finally {
     clearTimeout(timer);
     renderLoginView();
@@ -98,6 +176,19 @@ function handleLogin() {
     return;
   }
 
+  if (found.drawn) {
+    errorEl.textContent = `"${found.name}" สุ่มบัดดี้ไปแล้ว ระบบล็อกไม่ให้เปิดดูผลซ้ำครับ`;
+    errorEl.classList.remove('hidden');
+    return;
+  }
+
+  const deviceOwnerName = getDeviceDrawnName();
+  if (deviceOwnerName && deviceOwnerName.toLowerCase() !== found.name.toLowerCase()) {
+    errorEl.textContent = `เครื่องนี้ใช้สุ่มไปแล้ว ไม่สามารถเข้าดูชื่อผู้อื่นได้`;
+    errorEl.classList.remove('hidden');
+    return;
+  }
+
   errorEl.classList.add('hidden');
   currentUser = found;
   showDrawView();
@@ -108,29 +199,45 @@ function showDrawView() {
   document.getElementById('drawView').classList.remove('hidden');
   document.getElementById('currentUserName').textContent = currentUser.name;
 
-  if (currentUser.drawn) {
-    drawMyBuddy(true);
-  } else {
-    document.getElementById('beforeDrawBox').classList.remove('hidden');
-    document.getElementById('afterDrawBox').classList.add('hidden');
+  const giftIcon = document.getElementById('giftBoxIcon');
+  const hintText = document.getElementById('drawHintText');
+  if (giftIcon) {
+    giftIcon.classList.remove('gift-shake');
+    giftIcon.classList.add('animate-bounce');
   }
+  if (hintText) {
+    hintText.textContent = 'แตะที่กล่องของขวัญหรือกดปุ่มด้านล่างเพื่อสุ่ม (สุ่มได้ครั้งเดียวและล็อกทันที)';
+  }
+
+  document.getElementById('beforeDrawBox').classList.remove('hidden');
+  document.getElementById('afterDrawBox').classList.add('hidden');
 }
 
-async function drawMyBuddy(isAutoLoad = false) {
-  if (isDrawing || !currentUser) return;
+async function drawMyBuddy() {
+  if (isDrawing || !currentUser || currentUser.drawn) return;
   isDrawing = true;
 
   const btn = document.getElementById('drawBtn');
+  const giftIcon = document.getElementById('giftBoxIcon');
+  const hintText = document.getElementById('drawHintText');
+
   if (btn) {
     btn.disabled = true;
-    btn.textContent = '⏳ กำลังเปิดกล่องของขวัญ...';
+    btn.textContent = '🎁 กำลังเขย่ากล่องลุ้นบัดดี้...';
+  }
+  if (giftIcon) {
+    giftIcon.classList.remove('animate-bounce');
+    giftIcon.classList.add('gift-shake');
+  }
+  if (hintText) {
+    hintText.textContent = 'ตื่นเต้น ๆ กำลังเปิดกล่องของขวัญ...';
   }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
 
   try {
-    const res = await fetch(SCRIPT_URL, {
+    const fetchPromise = fetch(SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
@@ -138,11 +245,14 @@ async function drawMyBuddy(isAutoLoad = false) {
         name: currentUser.name
       }),
       signal: controller.signal
-    });
-    const data = await res.json();
+    }).then(res => res.json());
+
+    const [data] = await Promise.all([fetchPromise, sleep(850)]);
 
     if (data.status === 'ok') {
       currentUser.drawn = true;
+      setDeviceDrawnName(currentUser.name);
+
       document.getElementById('beforeDrawBox').classList.add('hidden');
       document.getElementById('afterDrawBox').classList.remove('hidden');
       document.getElementById('buddyResultName').textContent = data.buddy;
@@ -159,20 +269,50 @@ async function drawMyBuddy(isAutoLoad = false) {
       document.getElementById('resultBudget').textContent = `💰 งบประมาณ: ${appConfig.budget || 'ไม่จำกัดงบ'}`;
       document.getElementById('resultTheme').textContent = `🎨 ธีมของขวัญ: ${appConfig.theme || 'ตามใจผู้ให้'}`;
 
-      if (!isAutoLoad && !data.alreadyDrawn && typeof confetti === 'function') {
-        confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 95, spread: 75, origin: { y: 0.6 } });
       }
+    } else if (data.status === 'locked') {
+      currentUser.drawn = true;
+      setDeviceDrawnName(currentUser.name);
+      openFunPopup({
+        icon: '🔒',
+        badgeClass: 'bg-amber-100 text-amber-600',
+        btnClass: 'bg-amber-600 text-white',
+        title: 'ล็อกผลบัดดี้แล้ว',
+        desc: data.message || 'คุณได้สุ่มบัดดี้ไปแล้ว ระบบล็อกไม่ให้เปิดดูซ้ำครับ',
+        btnText: 'กลับหน้าหลัก',
+        onClose: () => logoutUser()
+      });
     } else {
-      alert(data.message || 'ไม่สามารถสุ่มบัดดี้ได้');
+      openFunPopup({
+        icon: '😅',
+        badgeClass: 'bg-amber-100 text-amber-600',
+        btnClass: 'bg-amber-600 text-white',
+        title: 'สุ่มไม่สำเร็จ',
+        desc: data.message || 'ไม่สามารถสุ่มบัดดี้ได้',
+        btnText: 'รับทราบ'
+      });
     }
   } catch (err) {
     console.error(err);
-    alert(err.name === 'AbortError'
-      ? 'การเชื่อมต่อใช้เวลานานเกินไป กรุณาลองกดสุ่มใหม่อีกครั้ง'
-      : 'เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง');
+    openFunPopup({
+      icon: '⚡',
+      badgeClass: 'bg-red-100 text-red-600',
+      btnClass: 'bg-red-600 text-white',
+      title: 'เกิดข้อผิดพลาดในการเชื่อมต่อ',
+      desc: err.name === 'AbortError'
+        ? 'การเชื่อมต่อใช้เวลานานเกินไป ลองกดสุ่มใหม่อีกครั้งนะ'
+        : 'เชื่อมต่อ Google Sheets ไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ Web App และลองใหม่อีกครั้ง',
+      btnText: 'ลองสุ่มอีกครั้ง'
+    });
   } finally {
     clearTimeout(timer);
     isDrawing = false;
+    if (giftIcon) {
+      giftIcon.classList.remove('gift-shake');
+      giftIcon.classList.add('animate-bounce');
+    }
     if (btn) {
       btn.disabled = false;
       btn.textContent = '🎲 กดสุ่มจับบัดดี้ของฉัน!';
@@ -188,26 +328,45 @@ function logoutUser() {
 
 function copyPageLink() {
   const url = window.location.href;
-  navigator.clipboard.writeText(url).then(() => {
-    const btn = document.getElementById('copyPageBtn');
+  const btn = document.getElementById('copyPageBtn');
+
+  const markCopied = () => {
     btn.textContent = '✅ คัดลอกแล้ว';
     setTimeout(() => { btn.textContent = '📋 คัดลอกลิงก์หน้านี้'; }, 2000);
-  });
+  };
+
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(url).then(markCopied).catch(() => fallbackCopy(url, markCopied));
+  } else {
+    fallbackCopy(url, markCopied);
+  }
 }
 
-// ================= ป๊อปอัพแจ้งเตือน =================
-
-function openSuccessPopup(title = 'อัพเดทรายชื่อเรียบร้อย', desc = 'บันทึกรายชื่อลง Google Sheets สำเร็จแล้ว') {
-  document.getElementById('popupTitle').textContent = title;
-  document.getElementById('popupDesc').textContent = desc;
-  document.getElementById('successPopupModal').classList.remove('hidden');
+function fallbackCopy(text, onDone) {
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  textarea.setSelectionRange(0, text.length);
+  try {
+    document.execCommand('copy');
+    onDone();
+  } catch (err) {
+    openFunPopup({
+      icon: '🔗',
+      badgeClass: 'bg-sky-100 text-sky-600',
+      btnClass: 'bg-sky-600 text-white',
+      title: 'ลิงก์หน้าจับฉลาก',
+      desc: text,
+      btnText: 'ปิด'
+    });
+  } finally {
+    document.body.removeChild(textarea);
+  }
 }
-
-function closeSuccessPopup() {
-  document.getElementById('successPopupModal').classList.add('hidden');
-}
-
-// ================= โหมดผู้จัดงาน (ADMIN) =================
 
 function openAdminModal() {
   document.getElementById('adminModal').classList.remove('hidden');
@@ -248,11 +407,25 @@ async function verifyAdmin() {
 
       renderAdminMonitor(data.list);
     } else {
-      alert(data.message || 'รหัส PIN ไม่ถูกต้อง');
+      openFunPopup({
+        icon: '🔒',
+        badgeClass: 'bg-red-100 text-red-600',
+        btnClass: 'bg-red-600 text-white',
+        title: 'รหัส PIN ไม่ถูกต้อง',
+        desc: data.message || 'กรุณาตรวจสอบรหัส PIN ผู้จัดงานอีกครั้ง',
+        btnText: 'ลองใหม่'
+      });
     }
   } catch (err) {
     console.error(err);
-    alert(err.name === 'AbortError' ? 'ตรวจสอบ PIN ใช้เวลานานเกินไป' : 'ตรวจสอบ PIN ไม่สำเร็จ');
+    openFunPopup({
+      icon: '📡',
+      badgeClass: 'bg-red-100 text-red-600',
+      btnClass: 'bg-red-600 text-white',
+      title: 'ตรวจสอบ PIN ไม่สำเร็จ',
+      desc: err.name === 'AbortError' ? 'การเชื่อมต่อใช้เวลานานเกินไป' : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้',
+      btnText: 'ตกลง'
+    });
   } finally {
     clearTimeout(timer);
   }
@@ -264,12 +437,12 @@ function switchAdminTab(tab) {
   document.getElementById('adminMonitorTab').classList.toggle('hidden', isSetup);
 
   document.getElementById('tabSetupBtn').className = isSetup
-    ? 'flex-1 py-1.5 text-xs font-bold rounded-lg bg-red-600 text-white'
-    : 'flex-1 py-1.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-600';
+    ? 'flex-1 py-2 text-xs sm:text-sm font-bold rounded-lg bg-red-600 text-white'
+    : 'flex-1 py-2 text-xs sm:text-sm font-bold rounded-lg bg-slate-100 text-slate-600';
 
   document.getElementById('tabMonitorBtn').className = !isSetup
-    ? 'flex-1 py-1.5 text-xs font-bold rounded-lg bg-red-600 text-white'
-    : 'flex-1 py-1.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-600';
+    ? 'flex-1 py-2 text-xs sm:text-sm font-bold rounded-lg bg-red-600 text-white'
+    : 'flex-1 py-2 text-xs sm:text-sm font-bold rounded-lg bg-slate-100 text-slate-600';
 }
 
 async function saveAdminSetup() {
@@ -280,7 +453,14 @@ async function saveAdminSetup() {
   const names = [...new Set(rawNames.split('\n').map(n => n.trim()).filter(Boolean))];
 
   if (names.length < 2) {
-    alert('กรุณาใส่รายชื่ออย่างน้อย 2 คนครับ');
+    openFunPopup({
+      icon: '📝',
+      badgeClass: 'bg-amber-100 text-amber-600',
+      btnClass: 'bg-amber-600 text-white',
+      title: 'รายชื่อน้อยเกินไป',
+      desc: 'กรุณาใส่รายชื่อผู้เข้าร่วมอย่างน้อย 2 คนครับ',
+      btnText: 'เข้าใจแล้ว'
+    });
     return;
   }
 
@@ -308,7 +488,7 @@ async function saveAdminSetup() {
     const data = await res.json();
 
     if (data.status === 'ok') {
-      // อัปเดต usersList ในหน่วยความจำทันที ป้องกันชื่อเล่นเด้งหาย
+      clearDeviceDrawnName();
       usersList = names.map(entry => {
         if (entry.includes('|')) {
           const [n, ...nick] = entry.split('|');
@@ -322,16 +502,37 @@ async function saveAdminSetup() {
       });
 
       closeAdminModal();
-      openSuccessPopup('อัพเดทรายชื่อเรียบร้อย', `บันทึกรายชื่อทั้งหมด ${names.length} คนเรียบร้อยแล้ว`);
-      setTimeout(() => loadInitialData(), 800);
+      openFunPopup({
+        icon: '🥳',
+        badgeClass: 'bg-emerald-100 text-emerald-600',
+        btnClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white',
+        title: 'อัพเดทรายชื่อเรียบร้อย',
+        desc: `บันทึกรายชื่อทั้งหมด ${names.length} คนลง Google Sheets แล้ว!`,
+        btnText: 'เยี่ยมเลย ✨',
+        onClose: () => setTimeout(() => loadInitialData(), 500)
+      });
     } else {
-      alert(data.message || 'บันทึกไม่สำเร็จ');
+      openFunPopup({
+        icon: '⚠️',
+        badgeClass: 'bg-red-100 text-red-600',
+        btnClass: 'bg-red-600 text-white',
+        title: 'บันทึกไม่สำเร็จ',
+        desc: data.message || 'ไม่สามารถบันทึกรายชื่อได้',
+        btnText: 'ลองใหม่'
+      });
     }
   } catch (err) {
     console.error(err);
-    alert(err.name === 'AbortError'
-      ? 'การเชื่อมต่อใช้เวลานานเกินไป ลองตรวจสอบข้อมูลใน Google Sheets แล้วกดรีเฟรชครับ'
-      : 'บันทึกไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อและสิทธิ์ Web App');
+    openFunPopup({
+      icon: '📡',
+      badgeClass: 'bg-red-100 text-red-600',
+      btnClass: 'bg-red-600 text-white',
+      title: 'เชื่อมต่อไม่สำเร็จ',
+      desc: err.name === 'AbortError'
+        ? 'การเชื่อมต่อใช้เวลานานเกินไป ลองตรวจดูในชีตแล้วกดรีเฟรชครับ'
+        : 'บันทึกไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อและสิทธิ์ Web App',
+      btnText: 'ตกลง'
+    });
   } finally {
     clearTimeout(timer);
     btn.disabled = false;
